@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>果园贪吃蛇</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f4e6;color:#203d32;font:16px system-ui,"Microsoft YaHei",sans-serif;display:grid;place-items:center;min-height:100svh}
+main{width:min(92vw,60vh,510px);padding:22px 0}
+header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(22px,5vw,32px);margin:3px 0 16px;letter-spacing:2px}
+small{font:bold 11px monospace;letter-spacing:2px;color:#58765a}
+.score{text-align:center;font-size:12px;white-space:nowrap}
+b{display:block;font:900 25px monospace}
+header div:first-child{flex:1}
+canvas{width:100%;display:block;border:7px solid #203d32;border-radius:19px;box-shadow:0 5px #a7ba8e;touch-action:none}
+.bar{margin:20px 0 14px}
+button,select{border:2px solid #203d32;border-radius:12px;background:transparent;color:inherit;padding:10px;font: bold 15px inherit;font-family:inherit;font-weight:bold;font-size:15px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+#play{flex:1;background:#203d32;color:white}
+footer{font-size:13px;color:#526e59}
+nav{display:none}
+@media(pointer:coarse),(max-width:600px){
+main{width:min(92vw,56svh);padding:10px 0}
+nav{display:grid;grid-template-columns:repeat(3,56px);justify-content:center;gap:5px;margin-top:10px}
+nav button{font-size:20px;padding:6px;background:#e4ebcb}
+nav button:first-child{grid-column:2}
+nav button:nth-child(2){grid-column:1}
+footer span{display:none}}
+</style>
+<main>
+<header><div><small>ORCHARD • 01</small><h1>果园贪吃蛇</h1></div>
+<div class="score">得分<b id="score">0</b></div><div class="score">最高分<b id="best">0</b></div></header>
+<canvas width="800" height="800" aria-label="贪吃蛇棋盘，滑动或按方向键移动"></canvas>
+<div class="bar"><select aria-label="速度" id="speed"><option value="210">悠闲</option><option selected value="150">标准</option><option value="95">挑战</option></select>
+<button id="play">▶　开始游戏</button><button id="reset">重新开始</button></div>
+<footer><div id="tip" role="status">吃苹果 +10 分，避开墙壁和自己</div><span>方向键移动 · 空格暂停</span></footer>
+<nav><button>↑</button><button>←</button><button>↓</button><button>→</button></nav>
+</main>
+<script>
+const $=s=>document.querySelector(s), board=$('canvas'),ctx=board.getContext('2d'),play=$('#play')
+const moves=[[0,-1],[-1,0],[0,1],[1,0]]
+let snake,food,dir,queue,state,timer,points,record=0
+try{record=Number(localStorage.orchardBest)||0}catch{}
+function setState(next){
+  clearInterval(timer)
+  state=next
+  play.textContent=['▶　开始游戏','Ⅱ　暂停','▶　继续','再来一局','再来一局'][state]
+  $('#tip').textContent=['吃苹果 +10 分，避开墙壁和自己','吃苹果 +10 分，滑动可转向','已暂停','游戏结束，得分 '+points,'果园清空！满分通关'][state]
+  if(state===1)timer=setInterval(step,Number($('#speed').value))
+  draw()
+}
+function reset(run){
+  snake=[210,209,208,207,206,186,166,165,164]
+  food=214;dir=3;queue=[];points=0
+  setState(run?1:0)
+}
+function step(){
+  dir=queue.shift()??dir
+  const [dx,dy]=moves[dir],x=snake[0]%20+dx,y=Math.floor(snake[0]/20)+dy,n=y*20+x
+  if(x<0||x>=20||y<0||y>=20||snake.slice(0,n===food?snake.length:-1).includes(n))return setState(3)
+  snake.unshift(n)
+  if(n!==food)snake.pop()
+  else{
+    points+=10
+    if(points>record){
+      record=points
+      try{localStorage.orchardBest=record}catch{}
+    }
+    const taken=new Set(snake),free=Array.from({length:400},(_,i)=>i).filter(i=>!taken.has(i))
+    food=free[Math.floor(Math.random()*free.length)]
+    if(!free.length)return setState(4)
+  }
+  draw()
+}
+function draw(){
+  $('#score').textContent=points;$('#best').textContent=record
+  for(let i=0;i<400;i++){
+    ctx.fillStyle=(i+Math.floor(i/20))%2?'#dcebbd':'#e5f1c8'
+    ctx.fillRect(i%20*40,Math.floor(i/20)*40,40,40)
+  }
+  function at(n){ctx.translate(n%20*40+20,Math.floor(n/20)*40+20)}
+  function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+  if(food!==undefined){
+    ctx.save();at(food)
+    dot(0,4,16,'#bc4335');dot(0,1,16,'#ff6149');dot(-6,-5,4,'#ffb790')
+    ctx.fillStyle='#28774f';ctx.beginPath();ctx.ellipse(6,-15,9,4,-.55,0,7);ctx.fill();ctx.restore()
+  }
+  ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=32;ctx.strokeStyle='#268655';ctx.beginPath()
+  snake.forEach(n=>ctx.lineTo(n%20*40+20,Math.floor(n/20)*40+20));ctx.stroke()
+  snake.slice(1).forEach(n=>{ctx.save();at(n);dot(0,0,6,'#61b668');ctx.restore()})
+  ctx.save();at(snake[0]);ctx.rotate((3-dir)*Math.PI/2)
+  ctx.fillStyle='#156842';ctx.beginPath();ctx.roundRect(-20,-20,41,40,14);ctx.fill()
+  for(let y of [-9,9]){dot(6,y,7,'white');dot(9,y,4,'#162d24')}
+  ctx.restore()
+  if(state>=2){
+    ctx.fillStyle='#173929c9';ctx.fillRect(0,0,800,800);ctx.fillStyle='white';ctx.textAlign='center'
+    ctx.font='bold 54px sans-serif';ctx.fillText(['','','已暂停','游戏结束','满分通关'][state],400,390)
+    ctx.font='30px sans-serif';ctx.fillText('本局得分  '+points,400,450)
+  }
+}
+function turn(d){
+  if(state>1)return
+  const last=queue.at(-1)??dir
+  if(Math.abs(last-d)===2)return
+  if(last!==d&&queue.length<2)queue.push(d)
+  if(!state)setState(1)
+}
+play.onclick=()=>state>=3?reset(true):setState(state===1?2:1)
+$('#reset').onclick=()=>reset(true)
+$('#speed').onchange=e=>{e.target.blur();setState(state)}
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'&&e.key.startsWith('Arrow'))return
+  const d=['arrowup','arrowleft','arrowdown','arrowright','w','a','s','d'].indexOf(e.key.toLowerCase())
+  if(d>=0){e.preventDefault();turn(d%4)}
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)play.click()}
+})
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>turn(i))
+let start
+board.onpointerdown=e=>{start=[e.clientX,e.clientY];board.setPointerCapture(e.pointerId)}
+board.onpointerup=e=>{
+  if(!start)return
+  const x=e.clientX-start[0],y=e.clientY-start[1];start=null
+  if(Math.max(Math.abs(x),Math.abs(y))>12)turn(Math.abs(x)>Math.abs(y)?x>0?3:1:y>0?2:0)
+}
+document.onvisibilitychange=()=>{if(document.hidden&&state===1)setState(2)}
+reset(false)
+</script>
+</html>
